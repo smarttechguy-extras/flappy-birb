@@ -1,0 +1,277 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #222;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+}
+
+.game {
+    position: relative;
+    width: 400px;
+    max-width: 100vw;
+    height: 600px;
+    overflow: hidden;
+    background: linear-gradient(#70c5ce, #d6f5f5);
+    border: 4px solid #fff;
+    border-radius: 8px;
+}
+
+#bird {
+    position: absolute;
+    left: 80px;
+    top: 250px;
+    font-size: 38px;
+    z-index: 5;
+    transition: transform 0.08s;
+}
+
+.pipe {
+    position: absolute;
+    width: 65px;
+    background: #55b832;
+    border: 4px solid #287d20;
+    right: -70px;
+}
+
+.pipe.top {
+    top: 0;
+}
+
+.pipe.bottom {
+    bottom: 0;
+}
+
+#score {
+    position: absolute;
+    top: 20px;
+    width: 100%;
+    text-align: center;
+    font-size: 48px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 2px 3px #555;
+    z-index: 10;
+}
+
+#message {
+    position: absolute;
+    top: 40%;
+    width: 100%;
+    text-align: center;
+    z-index: 20;
+    color: white;
+    text-shadow: 2px 2px #333;
+}
+
+#message h1 {
+    font-size: 36px;
+    margin-bottom: 12px;
+}
+
+#message p {
+    font-size: 17px;
+}
+
+#ground {
+    position: absolute;
+    bottom: 0;
+    height: 25px;
+    width: 100%;
+    background: repeating-linear-gradient(
+        90deg, #d8bd54 0 20px, #c4a344 20px 40px
+    );
+    border-top: 5px solid #83c344;
+    z-index: 8;
+}
+</style>
+</head>
+<body>
+
+<div class="game" id="game">
+    <div id="score">0</div>
+    <div id="bird">🐤</div>
+
+    <div id="message">
+        <h1>Flappy Bird</h1>
+        <p>Click or press SPACE to fly!</p>
+    </div>
+
+    <div id="ground"></div>
+</div>
+
+<script>
+const game = document.getElementById("game");
+const bird = document.getElementById("bird");
+const scoreDisplay = document.getElementById("score");
+const message = document.getElementById("message");
+
+let birdY = 250;
+let velocity = 0;
+let gravity = 0.42;
+let jump = -7.5;
+let pipes = [];
+let score = 0;
+let playing = false;
+let gameOver = false;
+let frame = 0;
+
+const birdX = 80;
+const birdSize = 38;
+
+function startGame() {
+    birdY = 250;
+    velocity = 0;
+    pipes = [];
+    score = 0;
+    frame = 0;
+    playing = true;
+    gameOver = false;
+
+    document.querySelectorAll(".pipe").forEach(p => p.remove());
+
+    scoreDisplay.textContent = "0";
+    message.style.display = "none";
+    bird.style.top = birdY + "px";
+}
+
+function flap() {
+    if (!playing) {
+        if (gameOver) startGame();
+        else startGame();
+    }
+
+    velocity = jump;
+    bird.style.transform = "rotate(-25deg)";
+}
+
+function createPipe() {
+    const gap = 165;
+    const topHeight = Math.random() * 230 + 60;
+
+    const top = document.createElement("div");
+    top.className = "pipe top";
+    top.style.height = topHeight + "px";
+    top.style.right = "-70px";
+
+    const bottom = document.createElement("div");
+    bottom.className = "pipe bottom";
+    bottom.style.height = (575 - topHeight - gap) + "px";
+    bottom.style.right = "-70px";
+
+    game.appendChild(top);
+    game.appendChild(bottom);
+
+    pipes.push({
+        x: 400,
+        topHeight,
+        bottomY: topHeight + gap,
+        top,
+        bottom,
+        scored: false
+    });
+}
+
+function endGame() {
+    playing = false;
+    gameOver = true;
+    message.style.display = "block";
+    message.innerHTML = `
+        <h1>Game Over!</h1>
+        <p>Score: ${score}</p>
+        <br>
+        <p>Click or press SPACE to restart</p>
+    `;
+}
+
+function update() {
+    if (playing) {
+        frame++;
+
+        velocity += gravity;
+        birdY += velocity;
+
+        bird.style.top = birdY + "px";
+
+        if (velocity > 0) {
+            bird.style.transform = "rotate(25deg)";
+        }
+
+        if (birdY < 0 || birdY + birdSize > 575) {
+            endGame();
+        }
+
+        if (frame % 95 === 0) {
+            createPipe();
+        }
+
+        pipes.forEach(pipe => {
+            pipe.x -= 2.5;
+
+            pipe.top.style.left = pipe.x + "px";
+            pipe.bottom.style.left = pipe.x + "px";
+
+            const birdRight = birdX + birdSize - 5;
+            const birdLeft = birdX + 5;
+            const birdTop = birdY + 5;
+            const birdBottom = birdY + birdSize - 5;
+
+            const hitsPipe =
+                birdRight > pipe.x &&
+                birdLeft < pipe.x + 65 &&
+                (birdTop < pipe.topHeight ||
+                 birdBottom > pipe.bottomY);
+
+            if (hitsPipe) endGame();
+
+            if (!pipe.scored && pipe.x + 65 < birdX) {
+                pipe.scored = true;
+                score++;
+                scoreDisplay.textContent = score;
+            }
+        });
+
+        pipes = pipes.filter(pipe => {
+            if (pipe.x < -80) {
+                pipe.top.remove();
+                pipe.bottom.remove();
+                return false;
+            }
+            return true;
+        });
+    }
+
+    requestAnimationFrame(update);
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        if (!e.repeat) flap();
+    }
+});
+
+game.addEventListener("pointerdown", e => {
+    if (e.target.id !== "ground") flap();
+});
+
+update();
+</script>
+
+</body>
+</html>
